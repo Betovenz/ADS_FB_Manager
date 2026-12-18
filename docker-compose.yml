@@ -1,0 +1,67 @@
+services:
+  ads-fb-mysql:
+    image: mariadb:10.11
+    container_name: ads-fb-mysql
+    restart: unless-stopped
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "yes"
+      MARIADB_DATABASE: ads_fb_manager
+      TZ: Asia/Bangkok
+    ports:
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - ads_fb_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mariadb-admin ping -h 127.0.0.1 -uroot --silent || mysqladmin ping -h 127.0.0.1 -uroot --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 40s
+
+  ads-fb-web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+    container_name: ads-fb-web
+    restart: unless-stopped
+    depends_on:
+      ads-fb-mysql:
+        condition: service_healthy
+    environment:
+      DB_HOST: ads-fb-mysql
+      DB_PORT: "3306"
+      DB_USER: root
+      DB_PASSWORD: ""
+      DB_NAME: ads_fb_manager
+      ADMIN_LICENSE_KEY: ${ADMIN_LICENSE_KEY:-Toz-FB-2026}
+      SESSION_SECRET: ${SESSION_SECRET:-ads-fb-session-secret-change-me}
+      NODE_ENV: production
+      TZ: Asia/Bangkok
+    ports:
+      - "3004:3004"
+
+  ads-fb-admin:
+    build:
+      context: ./apps/admin
+      dockerfile: Dockerfile
+    container_name: ads-fb-admin
+    restart: unless-stopped
+    depends_on:
+      ads-fb-mysql:
+        condition: service_healthy
+    environment:
+      DB_HOST: ads-fb-mysql
+      DB_PORT: "3306"
+      DB_USER: root
+      DB_PASSWORD: ""
+      DB_NAME: ads_fb_manager
+      ADMIN_LICENSE_KEY: ${ADMIN_LICENSE_KEY:-Toz-FB-2026}
+      SESSION_SECRET: ${SESSION_SECRET:-ads-fb-session-secret-change-me}
+      NODE_ENV: production
+      TZ: Asia/Bangkok
+    ports:
+      - "3005:3005"
+
+volumes:
+  ads_fb_mysql_data:
