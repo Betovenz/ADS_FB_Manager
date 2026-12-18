@@ -15,7 +15,38 @@ export function CampaignsView({
   const [selectedAccountId, setSelectedAccountId] = useState<string>(accounts[0]?.id ? String(accounts[0].id) : "");
   const [syncing, setSyncing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [showCreate, setShowCreate] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newObjective, setNewObjective] = useState("OUTCOME_SALES");
+  const [newBudget, setNewBudget] = useState("300");
+  const [creating, setCreating] = useState(false);
   const [message, setMessage] = useState("");
+
+  async function handleCreate(event: React.FormEvent) {
+    event.preventDefault();
+    const targetId = Number(selectedAccountId || accounts[0]?.id || 0);
+    if (!targetId) return setMessage("กรุณาเชื่อมต่อบัญชี Meta Ads ก่อน");
+    setCreating(true);
+    setMessage("");
+    const res = await fetch("/api/meta/campaigns/create", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        fb_account_id: targetId,
+        name: newName,
+        objective: newObjective,
+        daily_budget: Number(newBudget),
+        status: "PAUSED",
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    setCreating(false);
+    if (!res.ok || !data.ok) return setMessage(data.error ?? "สร้างแคมเปญไม่สำเร็จ");
+    setNewName("");
+    setShowCreate(false);
+    setMessage(`สร้างแคมเปญ (${data.campaign_id}) สำเร็จ`);
+    await onReload();
+  }
 
   async function handleSync() {
     const targetId = Number(selectedAccountId || accounts[0]?.id || 0);
@@ -81,9 +112,40 @@ export function CampaignsView({
           >
             {syncing ? "กำลังซิงค์..." : "ซิงค์แคมเปญจาก Meta"}
           </button>
+          <button
+            onClick={() => setShowCreate((prev) => !prev)}
+            disabled={accounts.length === 0}
+            className="h-10 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+          >
+            + สร้างแคมเปญใหม่
+          </button>
         </div>
         {message && <span className="text-xs font-bold text-blue-700">{message}</span>}
       </div>
+
+      {showCreate && (
+        <form onSubmit={handleCreate} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm grid gap-3 sm:grid-cols-4 items-end">
+          <label className="text-xs font-bold text-slate-600">
+            ชื่อแคมเปญ
+            <input required value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="เช่น FB Sales Campaign" className="mt-1 h-10 w-full rounded-xl border border-slate-300 px-3 text-sm font-normal" />
+          </label>
+          <label className="text-xs font-bold text-slate-600">
+            วัตถุประสงค์
+            <select value={newObjective} onChange={(e) => setNewObjective(e.target.value)} className="mt-1 h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal">
+              <option value="OUTCOME_SALES">ยอดขาย (OUTCOME_SALES)</option>
+              <option value="OUTCOME_ENGAGEMENT">การมีส่วนร่วม / ทักแชท (OUTCOME_ENGAGEMENT)</option>
+              <option value="OUTCOME_TRAFFIC">เข้าชมเว็บไซต์ (OUTCOME_TRAFFIC)</option>
+            </select>
+          </label>
+          <label className="text-xs font-bold text-slate-600">
+            งบต่อวัน (บาท)
+            <input required type="number" min={40} value={newBudget} onChange={(e) => setNewBudget(e.target.value)} className="mt-1 h-10 w-full rounded-xl border border-slate-300 px-3 text-sm font-normal" />
+          </label>
+          <button disabled={creating} className="h-10 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50">
+            {creating ? "กำลังสร้าง..." : "ยืนยันสร้าง (PAUSED)"}
+          </button>
+        </form>
+      )}
 
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
         <table className="w-full min-w-[920px] text-left text-sm">

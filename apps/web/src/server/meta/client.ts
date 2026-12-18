@@ -124,3 +124,26 @@ export async function updateMetaCampaignBudget(
   }
   return { ok: true };
 }
+
+export async function createMetaCampaign(
+  accessToken: string,
+  adAccountId: string,
+  input: { name: string; objective: string; dailyBudgetMajor: number; status: "ACTIVE" | "PAUSED" },
+): Promise<{ ok: boolean; campaignId?: string; error?: string }> {
+  const minorAmount = Math.max(100, Math.round(input.dailyBudgetMajor * 100));
+  const url = `${GRAPH_BASE}/${encodeURIComponent(adAccountId)}/campaigns`;
+  const body = new URLSearchParams({
+    name: input.name,
+    objective: input.objective,
+    status: input.status,
+    special_ad_categories: JSON.stringify([]),
+    daily_budget: String(minorAmount),
+    access_token: accessToken,
+  });
+  const response = await fetch(url, { method: "POST", body, cache: "no-store" });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data.error || !data.id) {
+    return { ok: false, error: data?.error?.message ?? "สร้างแคมเปญ Meta ไม่สำเร็จ" };
+  }
+  return { ok: true, campaignId: String(data.id) };
+}

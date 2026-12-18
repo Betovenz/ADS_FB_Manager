@@ -23,27 +23,31 @@ export function BotWorkspace({ session, onLogout }: { session: UserSession; onLo
   const [campaigns, setCampaigns] = useState<FbCampaign[]>([]);
   const [rules, setRules] = useState<FbRule[]>([]);
   const [logs, setLogs] = useState<FbLog[]>([]);
+  const [notifications, setNotifications] = useState<Array<{ id: number; title: string; body: string; severity: string }>>([]);
   const [tokenInput, setTokenInput] = useState("");
   const [accountName, setAccountName] = useState("");
   const [notice, setNotice] = useState("");
 
   async function reloadAll() {
-    const [accRes, campRes, ruleRes, logRes] = await Promise.all([
+    const [accRes, campRes, ruleRes, logRes, notifRes] = await Promise.all([
       fetch("/api/meta/accounts"),
       fetch("/api/meta/campaigns"),
       fetch("/api/rules"),
       fetch("/api/logs"),
+      fetch("/api/notifications"),
     ]);
-    const [accData, campData, ruleData, logData] = await Promise.all([
+    const [accData, campData, ruleData, logData, notifData] = await Promise.all([
       accRes.json().catch(() => ({})),
       campRes.json().catch(() => ({})),
       ruleRes.json().catch(() => ({})),
       logRes.json().catch(() => ({})),
+      notifRes.json().catch(() => ({})),
     ]);
     if (accData.ok) setAccounts(accData.accounts ?? []);
     if (campData.ok) setCampaigns(campData.campaigns ?? []);
     if (ruleData.ok) setRules(ruleData.rules ?? []);
     if (logData.ok) setLogs(logData.logs ?? []);
+    if (notifData.ok) setNotifications(notifData.notifications ?? []);
   }
 
   useEffect(() => {
@@ -111,23 +115,36 @@ export function BotWorkspace({ session, onLogout }: { session: UserSession; onLo
         </header>
 
         {page === "dashboard" && (
-          <div className="grid gap-4 sm:grid-cols-4">
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <p className="text-xs font-bold text-slate-500">บัญชี Meta Ads</p>
-              <p className="mt-2 text-3xl font-black">{accounts.length}</p>
+          <div className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-4">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <p className="text-xs font-bold text-slate-500">บัญชี Meta Ads</p>
+                <p className="mt-2 text-3xl font-black">{accounts.length}</p>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <p className="text-xs font-bold text-slate-500">ใช้จ่ายวันนี้ (รวม)</p>
+                <p className="mt-2 text-3xl font-black">{totalSpend.toLocaleString("th-TH")}</p>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <p className="text-xs font-bold text-slate-500">ผลลัพธ์วันนี้ (รวม)</p>
+                <p className="mt-2 text-3xl font-black text-emerald-600">{totalResults}</p>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <p className="text-xs font-bold text-slate-500">กฎบอทที่เปิดใช้งาน (Auto 5 นาที)</p>
+                <p className="mt-2 text-3xl font-black text-blue-600">{activeRulesCount}</p>
+              </div>
             </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <p className="text-xs font-bold text-slate-500">ใช้จ่ายวันนี้ (รวม)</p>
-              <p className="mt-2 text-3xl font-black">{totalSpend.toLocaleString("th-TH")}</p>
-            </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <p className="text-xs font-bold text-slate-500">ผลลัพธ์วันนี้ (รวม)</p>
-              <p className="mt-2 text-3xl font-black text-emerald-600">{totalResults}</p>
-            </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <p className="text-xs font-bold text-slate-500">กฎบอทที่เปิดใช้งาน</p>
-              <p className="mt-2 text-3xl font-black text-blue-600">{activeRulesCount}</p>
-            </div>
+            {notifications.length > 0 && (
+              <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-4 space-y-2">
+                <p className="text-xs font-black uppercase tracking-wider text-blue-700">ประกาศจากแอดมิน</p>
+                {notifications.map((n) => (
+                  <div key={n.id} className="rounded-xl bg-white p-3 border border-blue-100">
+                    <p className="text-sm font-bold text-slate-900">{n.title}</p>
+                    <p className="text-xs text-slate-600 mt-0.5">{n.body}</p>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
